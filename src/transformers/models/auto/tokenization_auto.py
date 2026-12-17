@@ -816,7 +816,13 @@ class AutoTokenizer:
                     **kwargs,
                 )
             except (ValueError, OSError):
-                config = PreTrainedConfig.from_pretrained(pretrained_model_name_or_path, **kwargs)
+                try:
+                    config = PreTrainedConfig.from_pretrained(pretrained_model_name_or_path, **kwargs)
+                except OSError:
+                    if kwargs.get("subfolder"):
+                        config = PreTrainedConfig()
+                    else:
+                        raise
 
         config_model_type = config.model_type
         config_model_name = config.model_name if hasattr(config, "model_name") else None

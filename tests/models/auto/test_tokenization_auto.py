@@ -1125,3 +1125,31 @@ class NopConfig(PreTrainedConfig):
             tokenizer_tok(TOKENIZERS_BACKEND_AUTO_MAPPING_SHARED_TEXT, add_special_tokens=False)["input_ids"],
             tokenizer_auto(TOKENIZERS_BACKEND_AUTO_MAPPING_SHARED_TEXT, add_special_tokens=False)["input_ids"],
         )
+
+    @require_tokenizers
+    def test_subfolder_tokenizer_offline_without_subfolder_config(self):
+        from tokenizers import Tokenizer
+        from tokenizers.models import WordLevel
+
+        with tempfile.TemporaryDirectory() as cache_dir:
+            snap = os.path.join(cache_dir, "models--org--repo", "snapshots", "rev123")
+            refs = os.path.join(cache_dir, "models--org--repo", "refs")
+            os.makedirs(os.path.join(snap, "alignment_tokenizer"), exist_ok=True)
+            os.makedirs(refs, exist_ok=True)
+            with open(os.path.join(refs, "main"), "w") as f:
+                f.write("rev123")
+
+            root_tok = Tokenizer(WordLevel(vocab={"<unk>": 0, "a": 1, "b": 2}, unk_token="<unk>"))
+            root_tok.save(os.path.join(snap, "tokenizer.json"))
+            sub_tok = Tokenizer(WordLevel(vocab={"<unk>": 0, "x": 1}, unk_token="<unk>"))
+            sub_tok.save(os.path.join(snap, "alignment_tokenizer", "tokenizer.json"))
+
+            loaded = AutoTokenizer.from_pretrained(
+                "org/repo",
+                revision="rev123",
+                cache_dir=cache_dir,
+                local_files_only=True,
+                subfolder="alignment_tokenizer",
+            )
+            self.assertEqual(len(loaded), 2)
+            self.assertIn("x", loaded.get_vocab())
